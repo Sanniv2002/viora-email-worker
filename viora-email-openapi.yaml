@@ -1,0 +1,248 @@
+openapi: 3.1.0
+info:
+  title: Viora Email Service API
+  version: 1.0.0
+  description: >-
+    Authenticated transactional email gateway backed by Cloudflare Workers and
+    Brevo. FastAPI owns account tokens and business logic; this service renders
+    and submits email messages to Brevo.
+servers:
+  - url: https://viora-email-service.{workersSubdomain}.workers.dev
+    variables:
+      workersSubdomain:
+        default: your-subdomain
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Health check
+      responses:
+        '200':
+          description: Service is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, status]
+                properties:
+                  service: { type: string, const: viora-email-service }
+                  status: { type: string, const: ok }
+  /v1/email/verification:
+    post:
+      summary: Send email verification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, verificationUrl]
+              properties:
+                verificationUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/welcome:
+    post:
+      summary: Send welcome email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              properties:
+                loginUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/password-reset:
+    post:
+      summary: Send password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, resetUrl]
+              properties:
+                resetUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/sign-in-alert:
+    post:
+      summary: Send new sign-in alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              properties:
+                details: { type: string, maxLength: 500, description: Optional human-readable sign-in context. }
+                loginUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/password-changed:
+    post:
+      summary: Send password changed notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BaseEmail' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/email-changed:
+    post:
+      summary: Send email address changed notification
+      description: The `to` field is the destination for the security notice. Typically this is the previous email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, oldEmail, newEmail]
+              properties:
+                oldEmail: { $ref: '#/components/schemas/EmailAddress' }
+                newEmail: { $ref: '#/components/schemas/EmailAddress' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/maintenance:
+    post:
+      summary: Send scheduled maintenance notice to one recipient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, message]
+              properties:
+                title: { type: string, default: Scheduled maintenance }
+                message: { type: string, minLength: 1, maxLength: 3000 }
+                scheduledAt: { type: string }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/service-restored:
+    post:
+      summary: Send service restored notice to one recipient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              properties:
+                title: { type: string, default: Service restored }
+                message: { type: string, maxLength: 3000 }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/deployment-success:
+    post:
+      summary: Send deployment success notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, projectName, environment]
+              properties:
+                projectName: { type: string, minLength: 1, maxLength: 160 }
+                environment: { type: string, minLength: 1, maxLength: 80 }
+                version: { type: string, maxLength: 160 }
+                deploymentUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/deployment-failure:
+    post:
+      summary: Send deployment failure notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, projectName, environment, errorMessage]
+              properties:
+                projectName: { type: string, minLength: 1, maxLength: 160 }
+                environment: { type: string, minLength: 1, maxLength: 80 }
+                version: { type: string, maxLength: 160 }
+                errorMessage: { type: string, minLength: 1, maxLength: 5000 }
+                deploymentUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+  /v1/email/billing-threshold:
+    post:
+      summary: Send billing threshold alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [ { $ref: '#/components/schemas/BaseEmail' } ]
+              type: object
+              required: [to, thresholdPercent, currentSpend, budgetLimit]
+              properties:
+                thresholdPercent: { type: number, minimum: 1, maximum: 1000 }
+                currentSpend: { type: string, minLength: 1, maxLength: 80, description: Display-formatted amount including currency, e.g. ₹8,500 }
+                budgetLimit: { type: string, minLength: 1, maxLength: 80, description: Display-formatted budget including currency, e.g. ₹10,000 }
+                billingPeriod: { type: string, maxLength: 120 }
+                billingUrl: { $ref: '#/components/schemas/AppActionUrl' }
+      responses: { '200': { $ref: '#/components/responses/Accepted' }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' }, '502': { $ref: '#/components/responses/DeliveryFailed' } }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque API key
+  schemas:
+    EmailAddress:
+      type: string
+      format: email
+      maxLength: 254
+    AppActionUrl:
+      type: string
+      format: uri
+      maxLength: 2048
+      description: Must use HTTPS and the configured APP_BASE_URL hostname or one of its subdomains.
+    BaseEmail:
+      type: object
+      required: [to]
+      properties:
+        to: { $ref: '#/components/schemas/EmailAddress' }
+        name: { type: string, maxLength: 120 }
+    Accepted:
+      type: object
+      required: [accepted, requestId]
+      properties:
+        accepted: { type: boolean, const: true }
+        requestId: { type: string, format: uuid }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        requestId: { type: string, format: uuid }
+  responses:
+    Accepted:
+      description: Brevo accepted the message for processing (not proof of inbox delivery).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Accepted' }
+    BadRequest:
+      description: Invalid JSON, oversized payload, invalid recipient or invalid route-specific fields.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid bearer API key.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DeliveryFailed:
+      description: Brevo rejected the message or could not be reached.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

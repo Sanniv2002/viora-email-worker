@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "viora-email-service",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": { "directory": "./assets" },
+  "vars": {
+    "BRAND_NAME": "Viora",
+    "APP_BASE_URL": "https://cviora.online",
+    "MAIL_FROM": "noreply@cviora.online",
+    "SUPPORT_EMAIL": "support@cviora.online"
+  }
+}

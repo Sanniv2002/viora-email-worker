@@ -1,0 +1,20 @@
+Viora Email Service — Brevo edition
+
+This project keeps the existing FastAPI-facing interface and changes only the delivery provider.
+
+- src/index.ts: existing routes/auth/payload contract + Brevo transactional API delivery
+- src/types.ts: Worker environment and request types
+- src/security.ts: bearer authentication, input validation, safe app URL validation
+- src/templates/: Viora branded HTML and plain-text email templates
+- wrangler.jsonc: Worker configuration (no Cloudflare Email Sending binding)
+- README.md: Brevo setup, secrets, deployment, API contract, troubleshooting
+- FASTAPI_INTEGRATION.md: confirms existing backend integration remains unchanged
+- BRAND_TOKENS.md: Viora email design tokens
+
+Required Worker secrets:
+- INTERNAL_API_KEY
+- BREVO_API_KEY
+
+FastAPI environment remains:
+- EMAIL_SERVICE_URL
+- EMAIL_SERVICE_API_KEY (same value as Worker INTERNAL_API_KEY)
